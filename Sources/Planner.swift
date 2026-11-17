@@ -80,20 +80,49 @@ enum Planner {
     // MARK: - Claude
 
     static func parse(_ text: String, config: Config) throws -> [PlanItem] {
-        let reply: String
-        if let key = try? String(contentsOf: Paths.anthropicKey, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty {
-            reply = try askAPI(prompt(for: text), key: key)
-        } else {
-            reply = try askCLI(prompt(for: text), config: config)
+        // The list must reach the calendar and the panel whether or not Claude answers:
+        // the API first, then the signed-in CLI, then the lines as they were typed.
+        do {
+            let reply: String
+            if let key = try? String(contentsOf: Paths.anthropicKey, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty {
+                do { reply = try askAPI(prompt(for: text), key: key) }
+                catch {
+                    Log.write("plan: Claude API failed, trying the CLI: \(String(describing: error).prefix(160))")
+                    reply = try askCLI(prompt(for: text), config: config)
+                }
+            } else {
+                reply = try askCLI(prompt(for: text), config: config)
+            }
+            guard let open = reply.firstIndex(of: "["), let close = reply.lastIndex(of: "]"), open < close,
+                  let items = try? JSONDecoder().decode([PlanItem].self, from: Data(reply[open...close].utf8)) else {
+                throw PlannerError(description: "Claude's reply was not a task list")
+            }
+            return items.filter { !$0.title.trimmingCharacters(in: .whitespaces).isEmpty }.map {
+                var item = $0
+                item.minutes = min(180, max(15, (item.minutes + 7) / 15 * 15))
+                return item
+            }
+        } catch {
+            Log.write("plan: Claude not available, using the list line by line: \(String(describing: error).prefix(160))")
+            return lines(text)
         }
-        guard let open = reply.firstIndex(of: "["), let close = reply.lastIndex(of: "]"), open < close,
-              let items = try? JSONDecoder().decode([PlanItem].self, from: Data(reply[open...close].utf8)) else {
-            throw PlannerError(description: "Claude's reply was not a task list")
-        }
-        return items.filter { !$0.title.trimmingCharacters(in: .whitespaces).isEmpty }.map {
-            var item = $0
-            item.minutes = min(180, max(15, (item.minutes + 7) / 15 * 15))
-            return item
+    }
+
+    /// The list without Claude: one task per line, an hour each, at the clock time a line names.
+    static func lines(_ text: String) -> [PlanItem] {
+        let bullet = try! NSRegularExpression(pattern: #"^\s*(?:[-*•–]+|\d+[.)])\s*"#)
+        let clock = try! NSRegularExpression(pattern: #"(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])"#)
+        return text.split(whereSeparator: \.isNewline).compactMap { raw in
+            var line = String(raw)
+            line = bullet.stringByReplacingMatches(in: line, range: NSRange(line.startIndex..., in: line), withTemplate: "")
+            line = line.trimmingCharacters(in: .whitespaces)
+            guard !line.isEmpty else { return nil }
+            var at: String?
+            if let m = clock.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+               let h = Range(m.range(at: 1), in: line), let min = Range(m.range(at: 2), in: line) {
+                at = String(format: "%02d:%@", Int(line[h]) ?? 0, String(line[min]))
+            }
+            return PlanItem(title: line, minutes: 60, at: at)
         }
     }
 
