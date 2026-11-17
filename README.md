@@ -16,13 +16,13 @@ All numbers are settings in `~/.config/fitlock/config.json`.
 
 Requires macOS 14.4 or later and a Fitbit account moved to Google.
 
-1. Download the disk image from [Releases](https://github.com/vood/fitlock/releases) and open it. The build is not notarized, so copy it out and clear the download flag:
+1. Download the disk image from [Releases](https://github.com/vood/fitlock/releases), open it, and run in Terminal:
 
    ```sh
-   cp /Volumes/fitlock/fitlock ~/Downloads/fitlock
-   xattr -c ~/Downloads/fitlock
-   ~/Downloads/fitlock install
+   /Volumes/fitlock/fitlock install
    ```
+
+   The image is signed and notarized. `install` copies fitlock to `~/.local/bin` and keeps it running in the menu bar.
 
 2. Create your own Google OAuth client. In Google Cloud Console, enable the Google Health API and the Google Calendar API, create an OAuth client of type "Desktop app", and save its JSON as `~/.config/fitlock/client_secret.json`. fitlock asks for read-only Google Health scopes (activity, sleep, health metrics) and `calendar.events`.
 
@@ -50,6 +50,7 @@ claude mcp add --scope user fitlock -- ~/.local/bin/fitlock mcp
 ```sh
 ./build.sh            # build/fitlock for this Mac
 ./package.sh 1.1.0    # universal binary in build/fitlock-1.1.0.dmg
+./package.sh 1.1.0 "Developer ID Application" notarytool   # signed and notarized with your own identity and keychain profile
 ```
 
 ## Privacy
