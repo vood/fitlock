@@ -16,7 +16,14 @@ All numbers are settings in `~/.config/fitlock/config.json`.
 
 Requires macOS 14.4 or later and a Fitbit account moved to Google.
 
-1. Download the disk image from [Releases](https://github.com/vood/fitlock/releases), open it, and run in Terminal:
+1. With Homebrew:
+
+   ```sh
+   brew install --cask vood/tap/fitlock
+   fitlock install
+   ```
+
+   Or download the disk image from [Releases](https://github.com/vood/fitlock/releases), open it, and run in Terminal:
 
    ```sh
    /Volumes/fitlock/fitlock install
